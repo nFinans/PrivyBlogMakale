@@ -25,9 +25,9 @@ export const Home = () => {
       setTrending(allArr.slice(0, 5));
       setCategories(cats.data || []);
 
-      // fetch a few per category
+      // fetch a few per category - Sınır kaldırıldı, tüm kategoriler yüklenecek
       const map = {};
-      await Promise.all((cats.data || []).slice(0, 3).map(async (c) => {
+      await Promise.all((cats.data || []).map(async (c) => {
         const r = await api.get("/articles", { params: { category: c.slug, limit: 4 } });
         map[c.slug] = { category: c, articles: r.data || [] };
       }));
