@@ -4,7 +4,7 @@ import { api, resolveImage } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { RichEditor } from "@/components/RichEditor";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ImageIcon, Save, Send, X, Plus, Check } from "lucide-react";
+import { ArrowLeft, ImageIcon, Save, Send, X, Plus, Check, Code, Eye } from "lucide-react";
 import { toast } from "sonner";
 
 export const ArticleEditor = () => {
@@ -17,6 +17,7 @@ export const ArticleEditor = () => {
   const [uploading, setUploading] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [addingCat, setAddingCat] = useState(false);
+  const [isHtmlView, setIsHtmlView] = useState(false); // YENİ EKLENDİ: HTML kod görünümü kontrolü
   const coverRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -77,40 +78,11 @@ export const ArticleEditor = () => {
     if (!form.category_slugs || form.category_slugs.length === 0) { toast.error("En az bir kategori seç"); return; }
     setSaving(true);
 
-    // --- YENİ EKLENEN KISIM: HTML kaydetmeden önce başlıkları bul ve otomatik ID (slug) ata ---
-    let processedHtml = form.content_html;
-    if (processedHtml) {
-      // Metni geçici bir HTML belgesine dönüştür
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(processedHtml, 'text/html');
-      
-      // Tüm alt başlıkları bul (Gerekirse h4'ü de ekleyebilirsin)
-      const headings = doc.querySelectorAll('h2, h3');
-
-      headings.forEach(heading => {
-        if (heading.textContent) {
-          // Başlıktan Türkçe karakterleri temizle ve slug oluştur
-          const slug = heading.textContent.toLowerCase()
-            .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
-            .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
-            .replace(/[^a-z0-9\s-]/g, '') // Harf, rakam, boşluk ve tire dışındakileri sil
-            .trim()
-            .replace(/\s+/g, '-'); // Boşlukları tireye çevir
-          
-          // Oluşturulan slug'ı id olarak ata
-          heading.id = slug;
-        }
-      });
-      // İşlenmiş HTML'i geri al
-      processedHtml = doc.body.innerHTML;
-    }
-    // ----------------------------------------------------------------------------------------
-
     try {
       const payload = {
         title: form.title.trim(),
         excerpt: form.excerpt,
-        content_html: processedHtml, // Orijinal html yerine ID eklenmiş html'i gönderiyoruz
+        content_html: form.content_html, // Artık hem koddan hem editörden gelen veri direkt kaydediliyor
         cover_image: form.cover_image,
         category_slugs: form.category_slugs,
         tags: form.tags.split(",").map(t => t.trim()).filter(Boolean),
@@ -154,7 +126,6 @@ export const ArticleEditor = () => {
       toast.success("Kategori eklendi");
       setNewCatName("");
       await loadCategories();
-      // auto-select the new one
       setForm(prev => ({ ...prev, category_slugs: [...prev.category_slugs, data.slug] }));
     } catch (err) {
       toast.error(err?.response?.data?.detail || "Eklenemedi");
@@ -167,7 +138,6 @@ export const ArticleEditor = () => {
     return <div className="max-w-7xl mx-auto px-4 py-20 text-center font-jetbrains text-white/60">yükleniyor...</div>;
   }
 
-  // YENİ EKLENEN KISIM: Veri veritabanından çekilene kadar editörün boş yüklenmesini engeller.
   if (isEdit && form.title === "") {
     return <div className="max-w-7xl mx-auto px-4 py-20 text-center font-jetbrains text-[#F59E0B]">Makale içeriği getiriliyor...</div>;
   }
@@ -223,10 +193,41 @@ export const ArticleEditor = () => {
             className="w-full bg-transparent text-white/80 outline-none border-b border-white/10 focus:border-[#F59E0B] pb-3 placeholder:text-white/30 font-ibm-plex"
           />
 
-          <RichEditor
-            value={form.content_html}
-            onChange={(html) => set("content_html", html)}
-          />
+          {/* YENİ EKLENEN KISIM: HTML Görünümü / Metin Görünümü Geçiş Barı */}
+          <div className="flex items-center justify-between border-b border-white/10 pb-2 mt-4">
+            <span className="font-jetbrains text-[10px] uppercase tracking-widest text-[#F59E0B]">// makale.icerigi</span>
+            <button
+              type="button"
+              onClick={() => setIsHtmlView(!isHtmlView)}
+              className="inline-flex items-center gap-1.5 font-jetbrains text-[10px] uppercase tracking-widest border border-white/10 px-3 py-1 bg-black text-white/80 hover:text-[#F59E0B] hover:border-[#F59E0B] transition-colors"
+            >
+              {isHtmlView ? (
+                <>
+                  <Eye size={12} /> Görsel Editör
+                </>
+              ) : (
+                <>
+                  <Code size={12} /> HTML Kodu Editörü
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Dinamik Editör Alanı */}
+          {isHtmlView ? (
+            <textarea
+              value={form.content_html}
+              onChange={(e) => set("content_html", e.target.value)}
+              rows={25}
+              className="w-full bg-black text-emerald-400 font-mono text-sm p-4 border border-white/10 focus:border-[#F59E0B] outline-none rounded-none resize-y leading-relaxed shadow-inner"
+              placeholder="HTML kodlarını doğrudan buraya yazabilir veya düzenleyebilirsiniz..."
+            />
+          ) : (
+            <RichEditor
+              value={form.content_html}
+              onChange={(html) => set("content_html", html)}
+            />
+          )}
         </div>
 
         <aside className="lg:col-span-4 space-y-4">
