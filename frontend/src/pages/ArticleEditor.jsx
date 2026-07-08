@@ -76,11 +76,41 @@ export const ArticleEditor = () => {
     if (!form.title.trim()) { toast.error("Başlık gerekli"); return; }
     if (!form.category_slugs || form.category_slugs.length === 0) { toast.error("En az bir kategori seç"); return; }
     setSaving(true);
+
+    // --- YENİ EKLENEN KISIM: HTML kaydetmeden önce başlıkları bul ve otomatik ID (slug) ata ---
+    let processedHtml = form.content_html;
+    if (processedHtml) {
+      // Metni geçici bir HTML belgesine dönüştür
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(processedHtml, 'text/html');
+      
+      // Tüm alt başlıkları bul (Gerekirse h4'ü de ekleyebilirsin)
+      const headings = doc.querySelectorAll('h2, h3');
+
+      headings.forEach(heading => {
+        if (heading.textContent) {
+          // Başlıktan Türkçe karakterleri temizle ve slug oluştur
+          const slug = heading.textContent.toLowerCase()
+            .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+            .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
+            .replace(/[^a-z0-9\s-]/g, '') // Harf, rakam, boşluk ve tire dışındakileri sil
+            .trim()
+            .replace(/\s+/g, '-'); // Boşlukları tireye çevir
+          
+          // Oluşturulan slug'ı id olarak ata
+          heading.id = slug;
+        }
+      });
+      // İşlenmiş HTML'i geri al
+      processedHtml = doc.body.innerHTML;
+    }
+    // ----------------------------------------------------------------------------------------
+
     try {
       const payload = {
         title: form.title.trim(),
         excerpt: form.excerpt,
-        content_html: form.content_html,
+        content_html: processedHtml, // Orijinal html yerine ID eklenmiş html'i gönderiyoruz
         cover_image: form.cover_image,
         category_slugs: form.category_slugs,
         tags: form.tags.split(",").map(t => t.trim()).filter(Boolean),
