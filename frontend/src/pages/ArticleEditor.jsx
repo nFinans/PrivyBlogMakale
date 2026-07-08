@@ -4,7 +4,7 @@ import { api, resolveImage } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { RichEditor } from "@/components/RichEditor";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ImageIcon, Save, Send, X, Plus, Check, Code, Eye } from "lucide-react";
+import { ArrowLeft, ImageIcon, Save, Send, X, Plus, Code, Eye } from "lucide-react";
 import { toast } from "sonner";
 
 export const ArticleEditor = () => {
@@ -17,7 +17,7 @@ export const ArticleEditor = () => {
   const [uploading, setUploading] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [addingCat, setAddingCat] = useState(false);
-  const [isHtmlView, setIsHtmlView] = useState(false); // YENİ EKLENDİ: HTML kod görünümü kontrolü
+  const [isHtmlView, setIsHtmlView] = useState(false); 
   const coverRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -78,11 +78,41 @@ export const ArticleEditor = () => {
     if (!form.category_slugs || form.category_slugs.length === 0) { toast.error("En az bir kategori seç"); return; }
     setSaving(true);
 
+    let processedHtml = form.content_html;
+    if (processedHtml) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(processedHtml, 'text/html');
+      
+      // 1. İŞLEM: Başlıkları bul ve otomatik ID (slug) ata
+      const headings = doc.querySelectorAll('h2, h3');
+      headings.forEach(heading => {
+        if (heading.textContent) {
+          const slug = heading.textContent.toLowerCase()
+            .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+            .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
+            .replace(/[^a-z0-9\s-]/g, '')
+            .trim()
+            .replace(/\s+/g, '-');
+          
+          heading.id = slug;
+        }
+      });
+
+      // 2. İŞLEM: İçindekiler linklerindeki target="_blank" sorununu otomatik temizle
+      const internalLinks = doc.querySelectorAll('a[href^="#"]');
+      internalLinks.forEach(link => {
+        link.removeAttribute('target');
+        link.removeAttribute('rel');
+      });
+
+      processedHtml = doc.body.innerHTML;
+    }
+
     try {
       const payload = {
         title: form.title.trim(),
         excerpt: form.excerpt,
-        content_html: form.content_html, // Artık hem koddan hem editörden gelen veri direkt kaydediliyor
+        content_html: processedHtml, 
         cover_image: form.cover_image,
         category_slugs: form.category_slugs,
         tags: form.tags.split(",").map(t => t.trim()).filter(Boolean),
@@ -193,7 +223,6 @@ export const ArticleEditor = () => {
             className="w-full bg-transparent text-white/80 outline-none border-b border-white/10 focus:border-[#F59E0B] pb-3 placeholder:text-white/30 font-ibm-plex"
           />
 
-          {/* YENİ EKLENEN KISIM: HTML Görünümü / Metin Görünümü Geçiş Barı */}
           <div className="flex items-center justify-between border-b border-white/10 pb-2 mt-4">
             <span className="font-jetbrains text-[10px] uppercase tracking-widest text-[#F59E0B]">// makale.icerigi</span>
             <button
@@ -213,7 +242,6 @@ export const ArticleEditor = () => {
             </button>
           </div>
 
-          {/* Dinamik Editör Alanı */}
           {isHtmlView ? (
             <textarea
               value={form.content_html}
