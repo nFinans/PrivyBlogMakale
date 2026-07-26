@@ -8,7 +8,6 @@ import {
   Bold, Italic, Underline as UIcon, Heading1, Heading2, Heading3, List, ListOrdered,
   Quote, Code, Link as LinkIcon, Image as ImageIcon, Undo, Redo, Minus, Youtube as YoutubeIcon
 } from "lucide-react";
-import { api } from "@/lib/api";
 import { toast } from "sonner";
 
 const Btn = ({ onClick, active, children, tid, disabled }) => (
@@ -53,17 +52,38 @@ export const RichEditor = ({ value, onChange, placeholder = "Makalenizi buraya y
     }
   };
 
+  // İŞTE YENİ CLOUDINARY SİHRİ BURADA
   const uploadImage = async (file) => {
     if (!file) return;
+
+    // Kırmızıyla işaretlediğin o ismi kopyala ve aşağıdaki tırnakların içine yapıştır:
+    const cloudName = "qt4bysuq"; 
+    const uploadPreset = "privyblog"; 
+
     const fd = new FormData();
     fd.append("file", file);
+    fd.append("upload_preset", uploadPreset);
+
+    // Yazar resmi seçtiğinde yükleniyor bildirimi çıkarıyoruz
+    const toastId = toast.loading("Görsel buluta yükleniyor...");
+
     try {
-      const { data } = await api.post("/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      const url = `${process.env.REACT_APP_BACKEND_URL}${data.url}`;
-      editor.chain().focus().setImage({ src: url, alt: file.name }).run();
-      toast.success("Görsel eklendi");
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: "POST",
+        body: fd,
+      });
+
+      const data = await response.json();
+
+      if (data.secure_url) {
+        // Yükleme başarılıysa linki otomatik olarak Tiptap editörüne bas
+        editor.chain().focus().setImage({ src: data.secure_url, alt: file.name }).run();
+        toast.success("Görsel başarıyla eklendi!", { id: toastId });
+      } else {
+        throw new Error("Cloudinary yükleme hatası");
+      }
     } catch (e) {
-      toast.error("Görsel yüklenemedi");
+      toast.error("Görsel yüklenemedi. İnternet bağlantınızı kontrol edin.", { id: toastId });
     }
   };
 
